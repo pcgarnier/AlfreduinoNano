@@ -1,2 +1,2 @@
 # AlfreduinoNano
-Piloter une carte Arduino Nano 33 BLE Sense Rev2.
+Carte Arduino Nano 33 BLE Sense Rev2 pilotable à distance. 
