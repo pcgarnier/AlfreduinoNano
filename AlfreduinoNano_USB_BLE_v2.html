@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlfreduinoNano</title>
+<style>
+:root{--pistes:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='34'%3E%3Cg fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M0 8H50L62 20H108M132 20H170L182 8H240M0 27H28L36 19M80 34V30L90 20M140 20L150 30H212L220 22'/%3E%3Ccircle cx='40' cy='15' r='4'/%3E%3Ccircle cx='222' cy='18' r='4'/%3E%3C/g%3E%3Cpath d='M108 13h24v14h-24zM112 9h3v4h-3zM125 9h3v4h-3zM112 27h3v4h-3zM125 27h3v4h-3z'/%3E%3C/svg%3E");color-scheme:light;--bg:#eef2fb;--card:#fff;--fg:#172042;--line:#cdd6ee;--acc:#4b3fd6;--s0:#dc2626;--s1:#c2410c;--s2:#2563eb;--s3:#7c3aed}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1430;--card:#19204a;--fg:#e9ecff;--line:#333e7a;--acc:#8b7cff;--s0:#ff7b72;--s1:#fb9a4b;--s2:#6ea8ff;--s3:#c4a1ff}
+body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:1000px;margin:auto;padding:12px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.circuit{flex-basis:100%;height:34px;background:var(--acc);-webkit-mask:var(--pistes) repeat-x;mask:var(--pistes) repeat-x}
+h1{font-size:1.4rem;margin:0}h2{font-size:1rem;margin:0;color:var(--acc)}
+.card,section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+button,input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 11px}
+button{cursor:pointer;border-color:var(--acc)}button:hover:enabled{filter:brightness(1.15)}button:disabled{opacity:.45;cursor:default}
+input[type=color]{width:56px;height:36px;padding:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+#tabs button{flex:1;font-weight:600;border:2px solid var(--c)}#tabs button.on{background:var(--c);color:#fff}
+#etat{font-weight:600}
+#grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+#grille section{margin:0;min-width:0}
+.val{font-size:19px;font-variant-numeric:tabular-nums;margin:6px 0;min-height:1.4em}
+canvas{width:100%;height:150px;display:block}
+.rvb label{width:48px}.rvb input{flex:1;max-width:420px;padding:0}.rvb output{width:3ch;text-align:right;font-variant-numeric:tabular-nums}
+.rvb input{-webkit-appearance:none;appearance:none;height:20px;border:0;background:transparent;cursor:pointer;
+  --p:0;--pos:calc(10px + (100% - 20px)*var(--p));--fond:#e9e9ed;--bord:#8f8f9d;--curseur:#676774;--lisere:color-mix(in srgb,var(--c) 82%,#fff);
+  --piste:linear-gradient(var(--c),var(--c)) 0 1px/var(--pos) 4px no-repeat,linear-gradient(var(--lisere),var(--lisere)) 0 0/var(--pos) 100% no-repeat,linear-gradient(var(--fond),var(--fond)) 1px 1px/calc(100% - 2px) 4px no-repeat,var(--bord)}
+.rvb input:hover,.rvb input:active{--fond:#d0d0d7;--bord:#676774;--curseur:#484851;--lisere:color-mix(in srgb,var(--c) 82%,#000)}
+.rvb input:active{--curseur:var(--c)}
+.rvb input::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:var(--piste)}
+.rvb input::-moz-range-track{height:6px;border-radius:99px;background:var(--piste)}
+.rvb input::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:20px;height:20px;margin-top:-7px;border:2px solid #fff;border-radius:50%;background:var(--curseur);box-shadow:0 1px 4px #0006}
+.rvb input::-moz-range-thumb{box-sizing:border-box;width:20px;height:20px;border:2px solid #fff;border-radius:50%;background:var(--curseur);box-shadow:0 1px 4px #0006}
+#partage{align-items:flex-start;gap:12px}#partage{flex-wrap:nowrap}#partage div{flex:1;min-width:0}#qr{width:min(180px,48%);height:auto;aspect-ratio:1;border-radius:6px;image-rendering:pixelated}
+#dist,#pilote{padding:0;width:18px;height:18px;vertical-align:-3px}#lien{color:var(--acc);font-weight:600;word-break:break-all}
+[hidden],body.spectateur .hote,body.spectateur:not(.pilotable) .cmd{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>AlfreduinoNano</h1><button id="theme"></button><div class="circuit" aria-hidden="true"></div></header>
+<div class="card">
+  <div class="row"><button class="hote" id="usb">Connecter en USB</button><button class="hote" id="ble">Connecter en Bluetooth</button><button id="rec" disabled>Enregistrer</button><button id="csv" disabled>Export CSV</button><span id="etat" role="status">Carte non connectée</span></div>
+  <div class="row hote"><label><input type="checkbox" id="dist"> Contrôle à distance</label><span id="nb" role="status"></span></div>
+  <div class="row hote" id="droit" hidden><label><input type="checkbox" id="pilote"> Autoriser le pilotage à distance</label></div>
+  <div class="row hote" id="partage" hidden><div><a id="lien" target="_blank" rel="noopener"></a><div class="row"><button id="copier">Copier le lien</button></div></div><img id="qr" alt="QR code du lien de visualisation" hidden></div>
+  <div class="row cmd">
+    <label for="coul">LED RGB</label><input type="color" id="coul" value="#000000">
+    <button data-c="#ff0000">Rouge</button><button data-c="#00ff00">Vert</button><button data-c="#0000ff">Bleu</button><button data-c="#ffffff">Blanc</button><button data-c="#000000">Éteindre</button>
+  </div>
+  <div class="row rvb cmd"><label for="r">Rouge</label><input type="range" id="r" min="0" max="255" value="0" style="--c:#dc2626"><output id="or">0</output></div>
+  <div class="row rvb cmd"><label for="v">Vert</label><input type="range" id="v" min="0" max="255" value="0" style="--c:#008a36"><output id="ov">0</output></div>
+  <div class="row rvb cmd"><label for="b">Bleu</label><input type="range" id="b" min="0" max="255" value="0" style="--c:#2563eb"><output id="ob">0</output></div>
+</div>
+<div class="row" id="tabs"><button class="on" style="--c:#7c3aed">Mouvement</button><button style="--c:#2563eb">Environnement</button><button style="--c:#c2410c">Lumière</button></div>
+<div id="grille"></div>
+<script>
+const COUL=[0,1,2,3].map(i=>`var(--s${i})`), XYZ=["x","y","z"];
+const G=[
+ ["a","Accélération (g)",XYZ],["g","Vitesse angulaire (°/s)",XYZ],["m","Champ magnétique (µT)",XYZ],
+ ["s","Niveau sonore (unités brutes)",["son"]],["t","Température (°C)",["T"]],["h","Humidité relative (%)",["HR"]],
+ ["p","Pression (hPa)",["P"]],["c","Couleur (unités brutes)",["R","V","B"]],["cl","Luminosité (unités brutes)",["L"]],
+ ["x","Proximité (0 = proche, 255 = loin)",["prox"]]];
+const $=id=>document.getElementById(id), hist={}, dernier={};
+let ecrivain, deconnecter, donnees=[], enreg=false, t0=0;
+
+for(const [k,titre] of G){
+  $("grille").insertAdjacentHTML("beforeend",`<section><h2>${titre}</h2><div class="val" id="v_${k}">en attente</div><canvas id="g_${k}"></canvas></section>`);
+  hist[k]=[];
+}
+
+function trace(k){
+  const cv=$("g_"+k), W=cv.width=cv.clientWidth, H=cv.height=150, x=cv.getContext("2d"), d=hist[k];
+  if(!d.length||!W) return;
+  x.strokeStyle="#8886";x.lineWidth=1;
+  for(let i=1;i<4;i++){x.beginPath();x.moveTo(0,i*H/4);x.lineTo(W,i*H/4);x.stroke()}
+  let min=Math.min(...d.flat()), max=Math.max(...d.flat());
+  if(max-min<1e-6){min-=1;max+=1}
+  d[0].forEach((_,j)=>{
+    x.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--s"+j);x.lineWidth=1.5;x.beginPath();
+    d.forEach((v,i)=>x.lineTo(i*W/199, H-8-(v[j]-min)/(max-min)*(H-22)));
+    x.stroke();
+  });
+  x.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--pale");x.font="11px system-ui";
+  x.fillText(max.toFixed(2),2,10);x.fillText(min.toFixed(2),2,H-1);
+}
+
+function recoit(ligne){
+  let o; try{o=JSON.parse(ligne)}catch{return}
+  partager(ligne);
+  for(const [k,,noms] of G){
+    if(o[k]===undefined) continue;
+    const v=[].concat(o[k]);
+    if(!v.every(Number.isFinite)) continue;   // on n'affiche que des nombres
+    dernier[k]=v; hist[k].push(v); if(hist[k].length>200) hist[k].shift();
+    $("v_"+k).innerHTML=v.map((n,j)=>`<span style="color:${COUL[j]}">${noms.length>1?noms[j]+" ":""}${n.toLocaleString("fr-BE",{maximumFractionDigits:2})}</span>`).join("&emsp;");
+  }
+  if(o.err) $("etat").textContent="Capteurs non détectés : "+o.err;
+  if(enreg && o.err===undefined){
+    t0||=o.ms;
+    donnees.push([(o.ms-t0)/1000,...G.flatMap(([k,,n])=>n.map((_,j)=>dernier[k]?.[j]??""))]);
+    $("etat").textContent=donnees.length+" mesures enregistrées";
+  }
+}
+
+const groupes=[["a","g","m"],["s","t","h","p"],["c","cl","x"]];
+const onglets=[...document.querySelectorAll("#tabs button")];
+function onglet(n){
+  onglets.forEach((b,i)=>{b.classList.toggle("on",i===n);b.setAttribute("aria-pressed",i===n)});
+  G.forEach(([k])=>$("g_"+k).parentElement.hidden=!groupes[n].includes(k));
+}
+onglets.forEach((b,i)=>b.onclick=()=>onglet(i));
+onglet(0);
+setInterval(()=>G.forEach(g=>trace(g[0])),150);
+
+function theme(t){
+  document.documentElement.dataset.theme=t;
+  $("theme").textContent=t==="dark"?"☀️ Mode clair":"🌙 Mode sombre";
+}
+let choix;try{choix=localStorage.getItem("theme")}catch{}
+theme(choix||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+$("theme").onclick=()=>{
+  const t=document.documentElement.dataset.theme==="dark"?"light":"dark";
+  theme(t);try{localStorage.setItem("theme",t)}catch{}
+};
+
+function montre(hex){
+  $("coul").value=hex;
+  ["r","v","b"].forEach((id,i)=>{
+    const n=parseInt(hex.slice(1+2*i,3+2*i),16);
+    $(id).value=$("o"+id).value=n;
+    $(id).style.setProperty("--p",n/255);
+  });
+}
+function led(hex,origine){
+  montre(hex);
+  if(SPECTATEUR){versPrincipal?.("LED "+hex);return}
+  for(const c of invites) if(c!==origine) envoie(c,"LED "+hex);
+  if(!ecrivain){$("etat").textContent="Connectez d'abord la carte pour piloter la LED.";return}
+  const n=parseInt(hex.slice(1),16);
+  ecrivain.write(new TextEncoder().encode(`L ${n>>16} ${n>>8&255} ${n&255}\n`));
+}
+["r","v","b"].forEach(id=>$(id).oninput=()=>led("#"+["r","v","b"].map(k=>(+$(k).value).toString(16).padStart(2,"0")).join("")));
+$("coul").oninput=e=>led(e.target.value);
+document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>led(b.dataset.c));
+
+const UUID=n=>`6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`;
+function decode(d){
+  const n=i=>d.getInt16(1+2*i,true), o={ms:Math.round(performance.now())};
+  if(d.getUint8(0)===1){
+    o.a=[n(0)/1000,n(1)/1000,n(2)/1000];
+    o.g=[n(3)/10,n(4)/10,n(5)/10];
+    o.m=[n(6)/10,n(7)/10,n(8)/10];
+  }else{
+    const f=d.getUint8(19), ok=b=>!(f&1<<b);
+    if(ok(4)) o.s=n(0);
+    if(ok(1)){o.t=n(1)/100;o.h=n(2)/100}
+    if(ok(2)) o.p=n(3)/10;
+    if(ok(3)){o.c=[n(4),n(5),n(6)];o.cl=n(7);if(n(8)>=0)o.x=n(8)}
+    o.err=["IMU","HS300x","LPS22HB","APDS9960","micro"].filter((_,i)=>!ok(i)).join(" ");
+  }
+  dernierPaquet=performance.now();
+  recoit(JSON.stringify(o));
+}
+let dernierPaquet=0, attente=null, occupe=false;
+setInterval(()=>{if(deconnecter&&performance.now()-dernierPaquet>3000)$("etat").textContent="Aucune donnée reçue depuis 3 s. Appuyez sur Reset puis reconnectez."},1000);
+
+const BOUTONS={usb:"Connecter en USB",ble:"Connecter en Bluetooth"};
+const bloque=oui=>Object.keys(BOUTONS).forEach(id=>$(id).disabled=oui);
+function connecte(id,ecrire,fermer){
+  ecrivain={write:ecrire}; deconnecter=fermer; dernierPaquet=performance.now();
+  bloque(false);
+  $(id).textContent="Déconnecter";
+  Object.keys(BOUTONS).forEach(k=>$(k).hidden=k!==id);
+  $("rec").disabled=false;$("etat").textContent="Carte connectée en "+(id==="usb"?"USB":"Bluetooth");
+}
+function libre(message){
+  ecrivain=deconnecter=null; attente=null;
+  bloque(false);
+  for(const [id,texte] of Object.entries(BOUTONS)){$(id).textContent=texte;$(id).hidden=false}
+  $("rec").disabled=true;$("etat").textContent=message;
+  if(enreg) $("rec").click();
+}
+
+$("usb").onclick=async()=>{
+  if(deconnecter){deconnecter();return}
+  if(!navigator.serial){$("etat").textContent="Ouvrez ce fichier avec Chrome ou Edge sur ordinateur.";return}
+  let port, sortie, lecteur, message="Carte déconnectée";
+  bloque(true);
+  try{
+    port=await navigator.serial.requestPort();
+    await port.open({baudRate:115200});
+    await port.setSignals({dataTerminalReady:true});
+    sortie=port.writable.getWriter();
+    lecteur=port.readable.getReader();
+    connecte("usb",o=>sortie.write(o).catch(()=>{}),()=>lecteur.cancel());
+    const dec=new TextDecoder(); let tampon="";
+    for(;;){
+      const {value,done}=await lecteur.read(); if(done) break;
+      dernierPaquet=performance.now();
+      tampon+=dec.decode(value,{stream:true});
+      const l=tampon.split("\n"); tampon=l.pop(); l.forEach(recoit);
+    }
+  }catch(e){
+    message="Connexion USB impossible ou perdue. Fermez le moniteur série de l'IDE Arduino, puis réessayez. ("+e.message+")";
+  }
+  try{lecteur?.releaseLock();sortie?.releaseLock();await port?.close()}catch{}
+  libre(message);
+};
+
+async function envoyer(rx,octets){
+  attente=octets; if(occupe) return; occupe=true;
+  while(attente){const o=attente; attente=null; try{await rx.writeValueWithoutResponse(o)}catch{}}
+  occupe=false;
+}
+$("ble").onclick=async()=>{
+  if(deconnecter){deconnecter();return}
+  if(!navigator.bluetooth){$("etat").textContent="Ouvrez ce fichier avec Chrome ou Edge sur ordinateur.";return}
+  let app;
+  const coupe=()=>libre("Carte déconnectée");
+  bloque(true);
+  try{
+    app=await navigator.bluetooth.requestDevice({filters:[{services:[UUID(1)]}]});
+    $("etat").textContent="Connexion en cours…";
+    app.addEventListener("gattserverdisconnected",coupe,{once:true});
+    const serveur=await app.gatt.connect(), service=await serveur.getPrimaryService(UUID(1));
+    const rx=await service.getCharacteristic(UUID(2)), tx=await service.getCharacteristic(UUID(3));
+    tx.addEventListener("characteristicvaluechanged",e=>decode(e.target.value));
+    await tx.startNotifications();
+    connecte("ble",o=>envoyer(rx,o),()=>app.gatt.disconnect());
+  }catch(e){
+    app?.removeEventListener("gattserverdisconnected",coupe);
+    app?.gatt.disconnect();
+    libre("Connexion impossible. Vérifiez que le Bluetooth est activé et la carte alimentée. ("+e.message+")");
+  }
+};
+
+// ---- Contrôle à distance (WebRTC, bibliothèque PeerJS) ----
+const SPECTATEUR=location.hash.startsWith("#voir=");
+let pair=null, verrouEcran, versPrincipal=null;
+const invites=new Set();
+
+function charge(url,empreinte){
+  return new Promise((ok,ko)=>{
+    const sc=document.createElement("script");
+    sc.src=url; sc.integrity=empreinte; sc.crossOrigin="anonymous"; sc.onload=ok;
+    sc.onerror=()=>{sc.remove();ko(Error("pas d'accès à internet"))};
+    document.head.append(sc);
+  });
+}
+const chargePeer=async()=>window.Peer||charge("https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js","sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR");
+async function dessineQR(url){
+  $("qr").hidden=true;
+  try{
+    if(!window.qrcode) await charge("https://unpkg.com/qrcode-generator@1.4.4/qrcode.js","sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k");
+    if($("lien").href!==url) return;
+    const q=qrcode(0,"M"); q.addData(url); q.make();
+    $("qr").src=q.createDataURL(6,24); $("qr").hidden=false;     // marge blanche incluse, lisible en mode sombre
+  }catch{}                                    // sans QR code, le lien reste utilisable
+}
+function envoie(c,texte){if(c.open && !(c.dataChannel?.bufferedAmount>65536)) c.send(texte)}
+function partager(ligne){
+  for(const c of invites) envoie(c,ligne.trim());
+}
+const droit=()=>"PILOTE "+($("pilote").checked?1:0);
+$("pilote").onchange=()=>{for(const c of invites) envoie(c,droit())};
+function ordre(c,d){        // commande reçue d'un appareil distant : acceptée seulement si autorisée
+  const m=/^LED (#[0-9a-f]{6})$/i.exec(String(d));
+  if(!m||!$("pilote").checked||!invites.has(c)) return;
+  if(ecrivain) led(m[1],c); else envoie(c,"LED "+$("coul").value);
+}
+const compte=()=>$("nb").textContent=pair?invites.size+" appareil(s) connecté(s)":"";
+async function garderEcran(){
+  try{verrouEcran=await navigator.wakeLock?.request("screen")}catch{}
+}
+document.addEventListener("visibilitychange",()=>{if(pair&&!document.hidden) garderEcran()});
+
+function arretePartage(message){
+  const ancien=pair; pair=null;
+  for(const c of invites) if(c.open) c.send("FIN");
+  invites.clear();
+  setTimeout(()=>ancien?.destroy(),300);      // laisse partir le message de fin
+  verrouEcran?.release().catch(()=>{});
+  $("dist").checked=false; $("partage").hidden=true; $("droit").hidden=true; $("pilote").checked=false; $("nb").textContent=message||"";
+}
+
+$("dist").onchange=async()=>{
+  if(!$("dist").checked){arretePartage();return}
+  if(!location.protocol.startsWith("http")){arretePartage("Pour obtenir un lien, la page doit être mise en ligne (https).");return}
+  $("nb").textContent="Création du lien…";
+  try{await chargePeer()}catch(e){arretePartage("Partage impossible : "+e.message+".");return}
+  if(!$("dist").checked||pair) return;
+  const code="nano33-"+[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,"0")).join("");
+  const moi=pair=new Peer(code);
+  moi.on("open",()=>{
+    if(pair!==moi) return;
+    $("lien").textContent=$("lien").href=location.href.split("#")[0]+"#voir="+code;
+    $("partage").hidden=false; $("droit").hidden=false; compte(); garderEcran(); dessineQR($("lien").href);
+  });
+  moi.on("connection",c=>{
+    c.on("open",()=>{if(pair!==moi){c.close();return} invites.add(c);compte();envoie(c,droit());envoie(c,"LED "+$("coul").value)});
+    c.on("data",d=>ordre(c,d));
+    c.on("close",()=>{invites.delete(c);compte()});
+  });
+  moi.on("disconnected",()=>setTimeout(()=>{if(pair===moi&&!moi.destroyed) moi.reconnect()},2000));
+  moi.on("error",e=>{if(pair===moi&&!moi.open&&$("partage").hidden) arretePartage("Partage impossible ("+e.type+").")});
+};
+$("copier").onclick=async()=>{
+  try{await navigator.clipboard.writeText($("lien").href);$("copier").textContent="Lien copié"}
+  catch{$("copier").textContent="Copie impossible"}
+  setTimeout(()=>$("copier").textContent="Copier le lien",2000);
+};
+addEventListener("hashchange",()=>location.reload());
+
+async function regarder(){
+  const dire=t=>$("etat").textContent=t, code=location.hash.slice(6);
+  let fini=false, dernier=0, canal=null;
+  document.body.classList.add("spectateur");
+  $("rec").disabled=false;
+  dire("Connexion à l'appareil principal…");
+  try{await chargePeer()}catch(e){dire("Connexion impossible : "+e.message+". Rechargez la page.");return}
+  const moi=new Peer();
+  const relance=()=>{
+    if(fini) return;
+    canal=null; document.body.classList.remove("pilotable"); dire("Liaison impossible ou perdue, nouvelle tentative… Vérifiez que le partage est toujours coché.");
+    setTimeout(essaie,3000);
+  };
+  function essaie(){
+    if(fini||canal||moi.destroyed) return;
+    if(moi.disconnected){moi.reconnect();setTimeout(essaie,2000);return}
+    const c=canal=moi.connect(code,{reliable:true});
+    const delai=setTimeout(()=>{if(canal===c&&!c.open){c.close();relance()}},10000);
+    c.on("open",()=>{clearTimeout(delai);dire("Visualisation à distance : en attente de mesures")});
+    c.on("data",d=>{
+      if(String(d).startsWith("PILOTE ")){document.body.classList.toggle("pilotable",d==="PILOTE 1");return}
+      if(String(d).startsWith("LED #")){montre(d.slice(4));return}
+      if(d==="FIN"){document.body.classList.remove("pilotable");fini=true;dire("Le partage est terminé.");moi.destroy();return}
+      if(!dernier||performance.now()-dernier>3000) dire("Visualisation à distance : mesures en direct");
+      dernier=performance.now(); recoit(String(d));
+    });
+    c.on("close",()=>{clearTimeout(delai);if(canal===c) relance()});
+  }
+  versPrincipal=texte=>{if(canal?.open) canal.send(texte)};
+  moi.on("open",essaie);
+  moi.on("error",e=>{if(e.type==="peer-unavailable"){relance()}else if(!canal?.open) dire("Connexion impossible ("+e.type+"). Rechargez la page.")});
+  setInterval(()=>{if(!fini&&canal?.open&&dernier&&performance.now()-dernier>3000)dire("Plus de mesures : la carte est-elle toujours connectée ?")},1000);
+}
+if(SPECTATEUR) regarder();
+
+$("rec").onclick=()=>{
+  enreg=!enreg;
+  if(enreg){donnees=[];t0=0}
+  $("rec").textContent=enreg?"Arrêter l'enregistrement":"Enregistrer";
+  $("csv").disabled=enreg||!donnees.length;
+};
+$("csv").onclick=()=>{
+  const tete=["temps (s)",...G.flatMap(([,t,n])=>n.map(x=>n.length>1?t+" "+x:t))];
+  const txt=[tete,...donnees].map(l=>l.map(v=>typeof v==="number"?String(v).replace(".",","):v).join(";")).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff"+txt],{type:"text/csv"}));
+  a.download="mesures_nano33.csv";a.click();
+};
+</script>
+</body>
+</html>
